@@ -1,0 +1,51 @@
+{#- oerp_portal override of frappe/templates/includes/list/list.html
+    Identical to stock except: transaction lists (orders, invoices, quotations,
+    supplier quotations, RFQs...) get a bordered table with a header row.
+    All other portal lists (issues, addresses, projects, web forms) render as stock. -#}
+{%- set fc_table = row_template == "templates/includes/transaction_row.html" -%}
+{% if sub_title %}
+<h4 class="text-muted">{{ sub_title }}</h4>
+{% endif %}
+
+{% if (not hide_filters) and (result or txt) %}
+	{% include "templates/includes/list/filters.html" %}
+{% endif %}
+
+{% if not result %}
+	<div class="empty-apps-state">
+		<svg class="icon icon-xl" style="stroke: var(--text-light);">
+			<use href="#icon-file"></use>
+		</svg>
+		<div class="mt-4">{{ no_result_message or _("Nothing to show") }}</div>
+	</div>
+{% else %}
+	<div class="website-list{% if fc_table %} fc-table{% endif %}" data-doctype="{{ doctype }}"
+		data-txt="{{ (txt or '')|e }}">
+		{% if result_heading_template %}{% include result_heading_template %}{% endif %}
+
+		{% if fc_table %}
+		<div class="fc-table__scroll">
+			<div class="fc-row fc-row--head{% if doctype == 'Request for Quotation' %} fc-row--rfq{% endif %}" aria-hidden="true">
+				<div class="fc-cell">{{ _("Document") }}</div>
+				<div class="fc-cell">{{ _("Date") }}</div>
+				{% if doctype != "Request for Quotation" %}<div class="fc-cell">{{ _("Status") }}</div>{% endif %}
+				<div class="fc-cell">{{ _("Items") }}</div>
+				<div class="fc-cell fc-cell--amount">{{ _("Grand Total") }}</div>
+			</div>
+		{% endif %}
+
+		<div class="result">
+			{% for item in result %}
+				{{ item }}
+			{% endfor %}
+		</div>
+
+		{% if fc_table %}
+		</div>
+		{% endif %}
+
+		<div class="more-block py-6 {% if not show_more -%} d-none {%- endif %}">
+			<button class="btn btn-light btn-more btn-sm">{{ _("More") }}</button>
+		</div>
+	</div>
+{%- endif %}

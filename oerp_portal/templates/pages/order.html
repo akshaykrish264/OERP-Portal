@@ -1,0 +1,194 @@
+{#- oerp_portal override of erpnext/templates/pages/order.html
+    Used by every portal detail page: Supplier Quotation, Purchase Order,
+    Purchase Invoice, Quotation, Sales Order, Sales Invoice, Delivery Note.
+    Context comes unchanged from erpnext.templates.pages.order.get_context. -#}
+{% extends "templates/web.html" %}
+{% from "erpnext/templates/includes/macros.html" import product_image %}
+
+{% block breadcrumbs %}
+	{% include "templates/includes/breadcrumbs.html" %}
+{% endblock %}
+
+{% block title %}{{ doc.name }}{% endblock %}
+
+{# header and actions are drawn inside the card below #}
+{% block header %}{% endblock %}
+{% block header_actions %}{% endblock %}
+
+{% block page_content %}
+{%- set is_buying = doc.doctype in ['Supplier Quotation', 'Purchase Invoice', 'Purchase Order'] -%}
+{%- set party_name = doc.supplier_name if is_buying else doc.customer_name -%}
+{%- set pill_color = doc.indicator_color or ("blue" if doc.docstatus == 1 else "gray") -%}
+{%- set doc_date = doc.get('transaction_date') or doc.get('posting_date') -%}
+<div class="fc-portal">
+
+	<!-- header card -->
+	<section class="fc-card fc-head">
+		<div class="fc-head__top">
+			<div class="fc-head__main">
+				<h1 class="fc-title">{{ doc.name }}</h1>
+				<div class="fc-head__meta">
+					<span class="fc-pill fc-pill--{{ pill_color | e }}">
+						{% if doc.doctype == "Quotation" and not doc.docstatus %}
+							{{ _("Pending") }}
+						{% else %}
+							{{ _(doc.get('indicator_title')) or _(doc.status) or _("Submitted") }}
+						{% endif %}
+					</span>
+					{% if doc_date %}
+					<span class="fc-muted">{{ frappe.utils.format_date(doc_date, 'medium') }}</span>
+					{% endif %}
+				</div>
+			</div>
+
+			<div class="fc-head__actions">
+				{% if show_pay_button %}
+				<form action="/api/method/erpnext.accounts.doctype.payment_request.payment_request.make_payment_request" method="post">
+					<input type="hidden" name="csrf_token" value="{{ csrf_token | e }}">
+					<input type="hidden" name="dn" value="{{ doc.name | e }}">
+					<input type="hidden" name="dt" value="{{ doc.doctype | e }}">
+					<input type="hidden" name="submit_doc" value="1">
+					<input type="hidden" name="order_type" value="Shopping Cart">
+					<button type="submit" class="btn btn-primary btn-sm" id="pay-for-order">
+						{{ _("Pay", null, "Amount") }} {{ pay_amount }}
+					</button>
+				</form>
+				{% endif %}
+				<div class="dropdown">
+					<button class="btn btn-sm fc-btn dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+						{{ _('Actions') }}
+					</button>
+					<ul class="dropdown-menu dropdown-menu-right" role="menu">
+						{% if doc.doctype == 'Purchase Order' and show_make_pi_button %}
+						<form action="/api/method/erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice_from_portal" method="post">
+							<input type="hidden" name="csrf_token" value="{{ csrf_token | e }}">
+							<input type="hidden" name="purchase_order_name" value="{{ doc.name | e }}">
+							<button type="submit" class="dropdown-item" data-action="make_purchase_invoice">
+								{{ _("Make Purchase Invoice") }}
+							</button>
+						</form>
+						{% endif %}
+						<a class="dropdown-item"
+							href='/printview?doctype={{ doc.doctype | urlencode }}&name={{ doc.name | urlencode }}&format={{ print_format | urlencode }}'
+							target="_blank" rel="noopener noreferrer">
+							{{ _("Print") }}
+						</a>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="fc-facts">
+			<div class="fc-fact">
+				<span class="fc-label">{{ _("Supplier") if is_buying else _("Customer") }}</span>
+				<span class="fc-value">{{ party_name | e }}</span>
+				{% if doc.contact_display and doc.contact_display != party_name %}
+				<span class="fc-muted">{{ doc.contact_display | e }}</span>
+				{% endif %}
+			</div>
+			{% if doc.company %}
+			<div class="fc-fact">
+				<span class="fc-label">{{ _("Company") }}</span>
+				<span class="fc-value">{{ doc.company | e }}</span>
+			</div>
+			{% endif %}
+			<div class="fc-fact">
+				<span class="fc-label">{{ _("Currency") }}</span>
+				<span class="fc-value">{{ doc.currency | e }}</span>
+			</div>
+			{% if doc.get('valid_till') %}
+			<div class="fc-fact">
+				<span class="fc-label">{{ _("Valid Till") }}</span>
+				<span class="fc-value">{{ frappe.utils.format_date(doc.valid_till, 'medium') }}</span>
+			</div>
+			{% endif %}
+		</div>
+	</section>
+
+	{% if doc._header %}
+		{{ doc._header }}
+	{% endif %}
+
+	<!-- items -->
+	<div class="fc-card fc-table-wrap">
+		<table class="fc-items">
+			<thead>
+				<tr>
+					<th class="fc-col-idx">#</th>
+					<th>{{ _("Item") }}</th>
+					<th class="fc-num">{{ _("Quantity") }}</th>
+					<th class="fc-num">{{ _("Rate") }}</th>
+					<th class="fc-num">{{ _("Amount") }}</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for d in doc.items %}
+				<tr>
+					<td class="fc-col-idx fc-muted">{{ loop.index }}</td>
+					<td>
+						<div class="fc-item">
+							<div class="fc-item__thumb">
+								{% if d.thumbnail or d.image %}
+									{{ product_image(d.thumbnail or d.image, no_border=True) }}
+								{% else %}
+									<span aria-hidden="true">{{ d.item_name is string and frappe.utils.get_abbr(d.item_name) or "NA" }}</span>
+								{% endif %}
+							</div>
+							<div class="fc-item__text">
+								<span class="fc-value">{{ (d.item_name or d.item_code) | e }}</span>
+								{% if d.item_name and d.item_code != d.item_name %}
+								<span class="fc-muted fc-small">{{ d.item_code | e }}</span>
+								{% endif %}
+								{% set desc = html2text(d.description or "") | truncate(140) %}
+								{% if desc and desc.strip() != (d.item_name or "") %}
+								<span class="fc-muted fc-small">{{ desc }}</span>
+								{% endif %}
+							</div>
+						</div>
+					</td>
+					<td class="fc-num">{% if d.qty is number %}{{ d.get_formatted("qty") }}{% endif %}</td>
+					<td class="fc-num">{% if d.rate is number %}{{ d.get_formatted("rate") }}{% endif %}</td>
+					<td class="fc-num fc-strong">{% if d.amount is number %}{{ d.get_formatted("amount") }}{% endif %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+			<tfoot>
+				{% if doc.taxes %}
+				<tr class="fc-sub">
+					<td colspan="4" class="fc-num">{{ _("Net Total") }}</td>
+					<td class="fc-num">{% if doc.net_total is number %}{{ doc.get_formatted("net_total") }}{% endif %}</td>
+				</tr>
+				{% for t in doc.taxes if t.tax_amount %}
+				<tr class="fc-sub">
+					<td colspan="4" class="fc-num">{{ t.description | e }}</td>
+					<td class="fc-num">{% if t.tax_amount is number %}{{ t.get_formatted("tax_amount") }}{% endif %}</td>
+				</tr>
+				{% endfor %}
+				{% endif %}
+				<tr class="fc-grand">
+					<td colspan="4" class="fc-num">{{ _("Grand Total") }}</td>
+					<td class="fc-num">{% if doc.grand_total is number %}{{ doc.get_formatted("grand_total") }}{% endif %}</td>
+				</tr>
+			</tfoot>
+		</table>
+	</div>
+
+	{% if attachments %}
+	<section class="fc-card fc-pad">
+		<span class="fc-label">{{ _("Attachments") }}</span>
+		<ul class="fc-attachments">
+			{% for attachment in attachments %}
+			<li><a href="{{ attachment.file_url | e }}" target="_blank" rel="noopener noreferrer">{{ attachment.file_name | e }}</a></li>
+			{% endfor %}
+		</ul>
+	</section>
+	{% endif %}
+
+	{% if doc.terms %}
+	<section class="fc-card fc-pad fc-terms">
+		<span class="fc-label">{{ _("Terms and Conditions") }}</span>
+		<div class="fc-muted fc-small">{{ frappe.sanitize_html(doc.terms) }}</div>
+	</section>
+	{% endif %}
+</div>
+{% endblock %}

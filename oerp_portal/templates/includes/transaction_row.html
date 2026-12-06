@@ -1,0 +1,28 @@
+{#- oerp_portal override of erpnext/templates/includes/transaction_row.html -#}
+{%- set is_rfq = doc.doctype == "Request for Quotation" -%}
+{%- set pill_color = doc.indicator_color or ("blue" if doc.docstatus == 1 else "gray") -%}
+<div class="web-list-item transaction-list-item fc-row{% if is_rfq %} fc-row--rfq{% endif %}">
+	<div class="fc-cell fc-cell--name">
+		<span class="list-item-name">{{ doc.name }}</span>
+	</div>
+	<div class="fc-cell fc-cell--date transaction-time"
+		title="{{ frappe.utils.format_datetime(doc.modified, 'medium') }}">
+		{{ frappe.utils.global_date_format(doc.modified) }}
+	</div>
+	{% if not is_rfq %}
+	<div class="fc-cell fc-cell--status">
+		<span class="fc-pill fc-pill--{{ pill_color | e }} list-item-status">{{ _(doc.status) }}</span>
+	</div>
+	{% endif %}
+	<div class="fc-cell fc-cell--items items-preview" title="{{ doc.items_preview | e }}">
+		{{ doc.items_preview | e }}
+	</div>
+	<div class="fc-cell fc-cell--amount item-total">
+		{% if doc.is_rounded_total_disabled() and doc.get('grand_total') %}
+			{{ doc.get_formatted("grand_total") }}
+		{% elif doc.get('rounded_total') %}
+			{{ doc.get_formatted("rounded_total") }}
+		{% endif %}
+	</div>
+	<a class="transaction-item-link" href="/{{ pathname | e }}/{{ doc.name | e }}">Link</a>
+</div>
