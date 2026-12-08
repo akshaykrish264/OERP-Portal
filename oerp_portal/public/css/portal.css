@@ -74,39 +74,90 @@
 .fc-pill--red::before { background: #DC2626; }
 /* gray / grey / darkgrey fall back to the neutral default above */
 
+/* ---------- list page: search box ---------- */
+/* Frappe's search button uses a Font Awesome icon that v16 no longer ships,
+   so it renders as an empty grey pill. Hide it (Enter submits the form) and
+   draw the magnifier inside the input instead. Left edge is kept flush with
+   the page title by zeroing the Bootstrap row/col gutters. */
+.website-list-filters { margin-bottom: 16px; }
+.website-list-filters .row { margin: 0; }
+.website-list-filters .row > [class*="col-"] { padding: 0; flex: 0 0 auto; width: 320px; max-width: 100%; }
+.website-list-filters .form-inline,
+.website-list-filters .input-group { width: 100%; }
+.website-list-filters .input-group-btn { display: none; }
+.website-list-filters .form-control {
+	height: 38px;
+	padding: 0 12px 0 36px;
+	border: 1px solid var(--fc-border);
+	border-radius: 8px !important;
+	/* background colour is left to oerp_theme (.form-control #f2f2f2 !important) */
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: 12px center;
+	color: var(--fc-text);
+	font-size: 14px;
+	box-shadow: none;
+}
+.website-list-filters .form-control::placeholder { color: #94A3B8; }
+.website-list-filters .form-control:focus {
+	border-color: #93C5FD;
+	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+	outline: 0;
+}
+.website-list-filters .filter-message { margin-top: 8px; }
+
 /* ---------- list page: bordered table ---------- */
+/* ERPNext's website.scss gives .website-list 24px side padding and a negative
+   margin on mobile; reset both so the table lines up with the title/search. */
+.website-list.fc-table {
+	padding: 0;
+	margin-left: 0;
+	background: transparent;
+	border-radius: 0;
+}
 .website-list.fc-table .fc-table__scroll {
 	background: #fff;
 	border: 1px solid var(--fc-border);
 	border-radius: var(--fc-radius);
 	overflow-x: auto;
 }
+/* Every row is its own grid, so columns only line up if no track is
+   content-sized: fixed px, or minmax(px, fr) - never auto/min-content. */
 .website-list.fc-table .fc-row {
 	display: grid;
-	grid-template-columns: minmax(190px, 1.3fr) 130px 130px minmax(160px, 1.6fr) 150px;
-	align-items: center;
-	min-width: 760px;
+	grid-template-columns: minmax(210px, 1.2fr) 140px 170px minmax(200px, 2fr) 170px;
+	min-width: 890px;
 	padding: 0;
 	margin: 0;
 	border-bottom: 1px solid var(--fc-border-soft);
 	position: relative;
 	font-size: 14px;
+	line-height: 20px;
 	color: var(--fc-text);
 }
+/* RFQ: no status, no amount (an RFQ has no price) */
 .website-list.fc-table .fc-row.fc-row--rfq {
-	grid-template-columns: minmax(190px, 1.3fr) 130px minmax(160px, 2fr) 150px;
+	grid-template-columns: minmax(210px, 1.2fr) 140px minmax(200px, 3fr);
+	min-width: 550px;
 }
 .website-list.fc-table .result .fc-row:last-child { border-bottom: 0; }
 .website-list.fc-table .result .fc-row:hover { background: var(--fc-hover); }
 .website-list.fc-table .fc-cell {
-	padding: 14px 16px;
-	min-width: 0;
-	border-left: 1px solid #F1F5F9;
-	align-self: stretch;
 	display: flex;
 	align-items: center;
+	min-width: 0;
+	min-height: 56px;
+	padding: 0 16px;
+	border-left: 1px solid #F1F5F9;
 }
 .website-list.fc-table .fc-cell:first-child { border-left: 0; }
+.website-list.fc-table .fc-ellipsis {
+	display: block;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
 .website-list.fc-table .fc-row--head {
 	background: var(--fc-head-bg);
 	border-bottom: 1px solid var(--fc-border);
@@ -116,24 +167,57 @@
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 }
-.website-list.fc-table .fc-row--head .fc-cell { padding-top: 12px; padding-bottom: 12px; border-left-color: var(--fc-border-soft); }
-.website-list.fc-table .fc-cell--name .list-item-name { font-weight: 600; color: var(--fc-link); }
-.website-list.fc-table .fc-cell--date { color: #475569; white-space: nowrap; }
-.website-list.fc-table .fc-cell--items {
-	color: #334155;
-	display: block;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	line-height: 1.6;
-}
-.website-list.fc-table .fc-cell--amount {
+.website-list.fc-table .fc-row--head .fc-cell { min-height: 44px; border-left-color: var(--fc-border-soft); }
+.website-list.fc-table .fc-row--head .fc-cell { color: #475569; }
+.website-list.fc-table .fc-row--head .fc-cell.fc-cell--amount { font-size: 12px; }
+.website-list.fc-table .fc-cell--name .list-item-name { font-size: 14px; font-weight: 600; color: var(--fc-link); }
+.website-list.fc-table .fc-cell--date { color: #475569; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.website-list.fc-table .fc-cell--status .fc-pill { max-width: 100%; min-width: 0; }
+.website-list.fc-table .fc-cell--items { color: #334155; }
+.website-list.fc-table .fc-cell--amount,
+.website-list.fc-table .fc-cell--amount.item-total {
 	justify-content: flex-end;
 	text-align: right;
+	font-size: 14px;
 	font-weight: 600;
+	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
 }
 .website-list.fc-table .more-block { padding-top: 16px; }
+
+/* ---------- list page: responsive (sized by the list's own width) ---------- */
+.website-list.fc-table { container: fc-list / inline-size; }
+
+/* Not enough room for all five columns: drop Items (shown on the detail page)
+   so Grand Total never ends up behind a horizontal scroll. */
+@container fc-list (max-width: 889px) {
+	.website-list.fc-table .fc-row:not(.fc-row--rfq) {
+		grid-template-columns: minmax(190px, 1.4fr) 130px minmax(130px, 1fr) 160px;
+		min-width: 0;
+	}
+	.website-list.fc-table .fc-row:not(.fc-row--rfq) .fc-cell--items { display: none; }
+}
+
+/* Phone width: each row becomes a two-line card, header hidden. */
+@container fc-list (max-width: 560px) {
+	.website-list.fc-table .fc-row--head { display: none; }
+	.website-list.fc-table .fc-row,
+	.website-list.fc-table .fc-row:not(.fc-row--rfq),
+	.website-list.fc-table .fc-row.fc-row--rfq {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: "name amount" "date status";
+		min-width: 0;
+		row-gap: 6px;
+		padding: 12px 16px;
+	}
+	.website-list.fc-table .fc-row.fc-row--rfq { grid-template-areas: "name name" "date date"; }
+	.website-list.fc-table .fc-cell { min-height: 0; padding: 0; border-left: 0; }
+	.website-list.fc-table .fc-cell--name { grid-area: name; }
+	.website-list.fc-table .fc-cell--amount { grid-area: amount; padding-left: 12px; }
+	.website-list.fc-table .fc-cell--date { grid-area: date; font-size: 13px; }
+	.website-list.fc-table .fc-cell--status { grid-area: status; justify-content: flex-end; }
+	.website-list.fc-table .fc-cell--items { display: none; }
+}
 
 /* ---------- detail page ---------- */
 .fc-portal { display: flex; flex-direction: column; gap: 16px; color: var(--fc-text); }

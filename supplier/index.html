@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="robots" content="noindex" />
+		<title>{{ title or "Supplier Portal" }}</title>
+		<script>
+			// Rendered by Frappe (oerp_portal/www/supplier.py) on every request.
+			window.csrf_token = '{{ frappe.session.csrf_token }}';
+			window.boot = {{ boot | tojson }};
+			(function () {
+				var head = document.head;
+				var icon = document.createElement('link');
+				icon.rel = 'icon';
+				icon.href = (window.boot && window.boot.favicon) || '/assets/oerp_theme/images/OERP_THEME-Square.png';
+				head.appendChild(icon);
+				var font = document.createElement('link');
+				font.rel = 'stylesheet';
+				font.href = '/assets/frappe/css/fonts/inter/inter.css';
+				head.appendChild(font);
+			})();
+		</script>
+	</head>
+	<body>
+		<div id="root"></div>
+		<script type="module" src="/src/main.tsx"></script>
+	</body>
+</html>

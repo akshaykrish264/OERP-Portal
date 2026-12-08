@@ -26,11 +26,11 @@
 		{% if fc_table %}
 		<div class="fc-table__scroll">
 			<div class="fc-row fc-row--head{% if doctype == 'Request for Quotation' %} fc-row--rfq{% endif %}" aria-hidden="true">
-				<div class="fc-cell">{{ _("Document") }}</div>
-				<div class="fc-cell">{{ _("Date") }}</div>
-				{% if doctype != "Request for Quotation" %}<div class="fc-cell">{{ _("Status") }}</div>{% endif %}
-				<div class="fc-cell">{{ _("Items") }}</div>
-				<div class="fc-cell fc-cell--amount">{{ _("Grand Total") }}</div>
+				<div class="fc-cell fc-cell--name">{{ _("Document") }}</div>
+				<div class="fc-cell fc-cell--date">{{ _("Date") }}</div>
+				{% if doctype != "Request for Quotation" %}<div class="fc-cell fc-cell--status">{{ _("Status") }}</div>{% endif %}
+				<div class="fc-cell fc-cell--items">{{ _("Items") }}</div>
+				{% if doctype != "Request for Quotation" %}<div class="fc-cell fc-cell--amount">{{ _("Grand Total") }}</div>{% endif %}
 			</div>
 		{% endif %}
 

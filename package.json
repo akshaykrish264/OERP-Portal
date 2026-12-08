@@ -1,0 +1,24 @@
+{
+  "name": "oerp_portal",
+  "version": "1.0.0",
+  "description": "Restyles the ERPNext v16 **website portal** (list + detail pages for Supplier Quotation, Purchase Order, Purchase Invoice, Quotation, Sales Order, Sales Invoice, Delivery Note, RFQ). Desk (`/app`) is not touched.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "postinstall": "(cd supplier && yarn install)",
+    "build": "(cd supplier && yarn build)",
+    "dev": "(cd supplier && yarn dev)"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/akshaykrish264/OERP-Portal.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/akshaykrish264/OERP-Portal/issues"
+  },
+  "homepage": "https://github.com/akshaykrish264/OERP-Portal#readme"
+}

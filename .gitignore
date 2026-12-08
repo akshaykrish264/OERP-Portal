@@ -4,3 +4,7 @@
 *.swp
 __pycache__
 node_modules
+
+# React supplier portal build output (bench build regenerates it)
+oerp_portal/public/supplier
+oerp_portal/www/supplier.html
