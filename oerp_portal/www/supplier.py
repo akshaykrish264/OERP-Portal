@@ -9,9 +9,6 @@ from frappe.utils import get_system_timezone
 
 no_cache = 1
 
-THEME_APP = "oerp_theme"
-
-
 def get_context(context):
 	context.no_cache = 1
 	context.boot = get_boot()
@@ -27,24 +24,11 @@ def get_context_for_dev():
 	return get_boot()
 
 
-def _brand():
-	"""Logo and favicon of the site theme (oerp_theme when installed)."""
-	logo = favicon = None
-	if THEME_APP in frappe.get_installed_apps():
-		logos = frappe.get_hooks("app_logo_url", app_name=THEME_APP)
-		logo = logos[-1] if logos else None
-	if not logo:
-		from frappe.core.doctype.navbar_settings.navbar_settings import get_app_logo
-
-		logo = get_app_logo()
-	favicon = frappe.get_website_settings("favicon") or "/assets/oerp_theme/images/OERP_THEME-Square.png"
-	return logo, favicon
-
-
 def get_boot():
+	from oerp_portal.portal_access import brand_favicon, brand_logo
 	from oerp_portal.portal_api import session_payload
 
-	logo, favicon = _brand()
+	logo, favicon = brand_logo(), brand_favicon()
 	boot = session_payload()
 	boot.update(
 		{

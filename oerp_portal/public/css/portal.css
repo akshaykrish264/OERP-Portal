@@ -313,3 +313,120 @@
 .fc-attachments { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
 .fc-attachments li + li { margin-top: 4px; }
 .fc-terms .fc-small { margin-top: 8px; }
+
+/* ------------------------------------------------------------------ ERP sign-in (/login)
+   Frappe's own login page (desk users), made simple: the company logo
+   (portal_access.update_website_context) on one centred card. Everything is
+   scoped to body[data-path="login"]; Frappe's login markup and script are
+   unchanged, so sign-in, forgot password and email-link sign-in still work.
+   (login.bundle.css loads after this file, hence the body[...] prefix.) */
+body[data-path="login"] {
+	background: #F4F7FA;
+}
+body[data-path="login"] .page-breadcrumbs,
+body[data-path="login"] .page-header-wrapper,
+body[data-path="login"] .page-footer,
+body[data-path="login"] .web-footer {
+	display: none !important;
+}
+body[data-path="login"] .page-content-wrapper {
+	min-height: 100vh;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 32px 16px;
+}
+body[data-path="login"] main.container {
+	width: 100%;
+	max-width: 440px;
+	padding: 0;
+}
+body[data-path="login"] .login-content.page-card {
+	width: 100%;
+	max-width: 420px;
+	margin: 0 auto;
+	padding: 36px 32px 32px;
+	background: #fff;
+	border: 1px solid var(--pn-border, #DCE3EB);
+	border-radius: 14px;
+	box-shadow: 0 12px 32px rgb(15 23 42 / 0.08);
+}
+body[data-path="login"] .page-card-head {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	padding: 0 0 22px;
+	border: 0;
+}
+body[data-path="login"] .page-card-head .app-logo {
+	display: block;
+	height: 56px;
+	width: auto;
+	max-width: 260px;
+	object-fit: contain;
+	margin: 0 auto 22px;
+	border-radius: 0;
+	background: none;
+}
+body[data-path="login"] .page-card-head h4 {
+	margin: 0;
+	font-size: 22px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	color: #141922;
+}
+body[data-path="login"] .page-card-head .page-card-subtitle {
+	margin: 6px 0 0;
+	font-size: 14px;
+	color: #64748B;
+}
+body[data-path="login"] .page-card-body .form-label {
+	font-size: 13px;
+	font-weight: 600;
+	color: #334155;
+}
+body[data-path="login"] .page-card-body .form-control {
+	height: 42px;
+	border: 1px solid #DCE3EB;
+	border-radius: 8px;
+	background: #fff !important;
+	font-size: 14px;
+}
+body[data-path="login"] .page-card-body .form-control:focus {
+	border-color: #035B8F;
+	box-shadow: 0 0 0 3px rgb(3 91 143 / 0.15);
+}
+body[data-path="login"] .forgot-password-message a {
+	color: #035B8F;
+	font-weight: 500;
+}
+body[data-path="login"] .page-card-actions .btn {
+	height: 42px;
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: 600;
+}
+body[data-path="login"] .page-card-actions .btn-login:not(.btn-login-option) {
+	background: #035B8F;
+	border: 1px solid #035B8F;
+	color: #fff;
+}
+body[data-path="login"] .page-card-actions .btn-login:not(.btn-login-option):hover {
+	background: #024A75;
+	border-color: #024A75;
+}
+body[data-path="login"] .page-card-actions .btn-login-option {
+	background: #fff;
+	border: 1px solid #DCE3EB;
+	color: #334155;
+	font-weight: 500;
+}
+body[data-path="login"] .page-card-actions .btn-login-option:hover {
+	background: #F8FAFC;
+}
+@media (max-width: 480px) {
+	body[data-path="login"] .login-content.page-card {
+		padding: 28px 20px 24px;
+	}
+}

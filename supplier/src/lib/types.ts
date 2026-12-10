@@ -82,11 +82,24 @@ export interface RfqDetail {
 	draft: QuoteDraft | null
 }
 
+export type DiscountType = 'percent' | 'amount'
+export type MarginType = 'Percentage' | 'Amount' | ''
+
+/** What the supplier entered on one line. Net rate = quoted rate + margin - discount. */
+export interface QuoteLine {
+	/** the supplier's quoted rate (Supplier Quoted Rate = Price List Rate) */
+	rate: number
+	discount_type: DiscountType
+	discount: number
+	margin_type: MarginType
+	margin: number
+}
+
 export interface QuoteDraft {
 	name: string
 	supplier: string
-	/** RFQ line name -> the supplier's rate */
-	rates: Record<string, number>
+	/** RFQ line name -> what the supplier entered */
+	lines: Record<string, QuoteLine>
 	notes: string
 	valid_till: string | null
 }
@@ -98,10 +111,17 @@ export interface DocItem {
 	description: string | null
 	qty: number
 	uom: string
+	/** net rate: quoted rate + margin - discount */
 	rate: number
 	amount: number
 	image: string | null
 	tax?: ItemTax | null
+	/** the supplier's quoted rate (Price List Rate) */
+	price_list_rate?: number
+	discount_percentage?: number
+	discount_amount?: number
+	margin_type?: 'Percentage' | 'Amount' | null
+	margin_rate_or_amount?: number
 	request_for_quotation?: string | null
 	lead_time_days?: number | null
 	schedule_date?: string | null

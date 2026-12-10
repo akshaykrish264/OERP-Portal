@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Printer } from 'lucide-react'
 import { printUrl } from '@/lib/api'
-import { formatDateTime, formatMoney, formatNumber, formatQty, nowWall, parseWall, taxLabel } from '@/lib/format'
+import { formatDateTime, formatMoney, formatNumber, formatPercent, formatQty, nowWall, parseWall, taxLabel } from '@/lib/format'
 import type { DocItem, Schedule, Totals } from '@/lib/types'
 import { Card, ItemCell, StatusPill, useNow } from './ui'
 
@@ -57,15 +57,35 @@ export interface ExtraColumn {
 	render: (item: DocItem) => ReactNode
 }
 
-export function ItemsTable({ items, totals, extra = [] }: { items: DocItem[]; totals: Totals; extra?: ExtraColumn[] }) {
+/** Discount on a line: its % when given as a %, else the amount per unit. */
+function discountText(item: DocItem) {
+	if ((item.discount_percentage || 0) > 0) return formatPercent(item.discount_percentage)
+	if ((item.discount_amount || 0) > 0) return formatNumber(item.discount_amount)
+	return '-'
+}
+
+function marginText(item: DocItem) {
+	const value = item.margin_rate_or_amount || 0
+	if (!value || !item.margin_type) return '-'
+	return item.margin_type === 'Percentage' ? formatPercent(value) : formatNumber(value)
+}
+
+/**
+ * pricing: a supplier quotation, whose lines carry the supplier's quoted rate
+ * (Price List Rate), discount and margin. When any line has a discount or a
+ * margin, Rate becomes Quoted rate / Discount / Margin / Net rate.
+ */
+export function ItemsTable({ items, totals, extra = [], pricing = false }: { items: DocItem[]; totals: Totals; extra?: ExtraColumn[]; pricing?: boolean }) {
 	// a Tax column only when at least one line has an Item Tax Template
 	const hasTax = items.some((item) => item.tax)
-	const cols = 4 + extra.length + (hasTax ? 1 : 0)
+	const showPricing =
+		pricing && items.some((item) => (item.discount_percentage || 0) > 0 || (item.discount_amount || 0) > 0 || (item.margin_rate_or_amount || 0) > 0)
+	const cols = 4 + extra.length + (hasTax ? 1 : 0) + (showPricing ? 3 : 0)
 	const money = (value: number) => formatMoney(value, totals.currency)
 	return (
 		<Card className="overflow-hidden">
 			<div className="overflow-x-auto">
-				<table className="fc-table min-w-[760px]">
+				<table className={`fc-table ${showPricing ? 'min-w-[980px]' : 'min-w-[760px]'}`}>
 					<thead>
 						<tr>
 							<th className="w-12">#</th>
@@ -76,7 +96,16 @@ export function ItemsTable({ items, totals, extra = [] }: { items: DocItem[]; to
 								</th>
 							))}
 							<th className="r">Quantity</th>
-							<th className="r">Rate</th>
+							{showPricing ? (
+								<>
+									<th className="r">Quoted rate</th>
+									<th className="r">Discount</th>
+									<th className="r">Margin</th>
+									<th className="r">Net rate</th>
+								</>
+							) : (
+								<th className="r">Rate</th>
+							)}
 							{hasTax && <th>Tax</th>}
 							<th className="r">Amount</th>
 						</tr>
@@ -96,7 +125,16 @@ export function ItemsTable({ items, totals, extra = [] }: { items: DocItem[]; to
 								<td className="r num">
 									{formatQty(item.qty)} <span className="text-xs text-muted">{item.uom}</span>
 								</td>
-								<td className="r num">{formatNumber(item.rate)}</td>
+								{showPricing ? (
+									<>
+										<td className="r num">{formatNumber(item.price_list_rate || item.rate)}</td>
+										<td className="r num">{discountText(item)}</td>
+										<td className="r num">{marginText(item)}</td>
+										<td className="r num font-medium">{formatNumber(item.rate)}</td>
+									</>
+								) : (
+									<td className="r num">{formatNumber(item.rate)}</td>
+								)}
 								{hasTax && <td className="whitespace-nowrap">{item.tax ? taxLabel(item.tax) : <span className="text-muted">-</span>}</td>}
 								<td className="r num font-semibold">{formatNumber(item.amount)}</td>
 							</tr>

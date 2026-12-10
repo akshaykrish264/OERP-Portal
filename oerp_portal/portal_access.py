@@ -4,8 +4,10 @@ A User with the custom "Portal User" check (custom_portal_user) and a linked
 Supplier (custom_portal_supplier) is an external supplier who works only in
 the website portal:
 
-    * Roles Supplier + Purchase User are added on save (Purchase User makes
-      Frappe classify them as a System User, so Desk must be blocked here).
+    * Only the Supplier role is added on save, and Purchase User is removed if
+      anyone gives it (it would make them a Desk "System User" with access to
+      every supplier's documents). With no Desk role they are Website Users;
+      the portal API saves their quotations itself, after its own checks.
     * The user is added to the Supplier's Portal Users table (ERPNext v16
       portal access) and gets a User Permission on that Supplier, so any
       record carrying a supplier link is limited to their own.
@@ -15,10 +17,10 @@ the website portal:
       methods the portal pages call. Extra methods can be allowed without a
       code change via site config key "portal_user_allowed_methods".
 
-Unticking "Portal User" removes the two portal roles and the supplier
-links, leaving a user with no roles: an administrator then assigns what
-the person actually needs. That way an accidental untick never turns a
-supplier into an unrestricted Purchase User.
+Unticking "Portal User" removes the Supplier role and the supplier links,
+leaving a user with no roles: an administrator then assigns what the person
+actually needs. That way an accidental untick never turns a supplier into an
+unrestricted Purchase User.
 
 Independently of the flag, any user with the Supplier role can only open an
 RFQ on the portal (page, print, PDF) while its bid window is open - see
@@ -39,7 +41,9 @@ from oerp_portal import bidding
 # /rfq/<name> (ERPNext's RFQ emails link there) redirect into it
 # (hooks.py website_redirects); the other Jinja pages stay reachable.
 PORTAL_HOME = "/supplier"
-PORTAL_ROLES = ("Supplier", "Purchase User")
+PORTAL_ROLES = ("Supplier",)
+# never on a portal user: removed on save, with a message
+BLOCKED_PORTAL_ROLES = ("Purchase User",)
 PORTAL_DOCTYPES = {"Request for Quotation", "Supplier Quotation", "Purchase Order", "Purchase Invoice"}
 
 # Website routes a portal user may open (the route itself or anything below it).
@@ -109,6 +113,14 @@ def user_before_validate(doc, method=None):
 	if doc.get("custom_portal_user"):
 		if not doc.get("custom_portal_supplier"):
 			frappe.throw(_("Select the Supplier this portal user belongs to."), title=_("Portal Supplier Missing"))
+		blocked = [row.role for row in doc.get("roles") or [] if row.role in BLOCKED_PORTAL_ROLES]
+		if blocked:
+			doc.set("roles", [row for row in doc.get("roles") or [] if row.role not in BLOCKED_PORTAL_ROLES])
+			frappe.msgprint(
+				_("{0} removed: a Portal User cannot have it.").format(", ".join(sorted(set(blocked)))),
+				title=_("Role Not Allowed"),
+				indicator="orange",
+			)
 		current = {row.role for row in doc.get("roles") or []}
 		for role in PORTAL_ROLES:
 			if role not in current:
@@ -266,11 +278,40 @@ def _hide_desk_switch(request):
 		cookie_manager.set_cookie("system_user", "no")
 
 
+THEME_APP = "oerp_theme"
+THEME_FAVICON = "/assets/oerp_theme/images/OERP_THEME-Square.png"
+
+
+def brand_logo():
+	"""The company logo: the site theme's (oerp_theme) when installed. Frappe's
+	get_app_logo() picks the first app_logo_url hook when more than two apps
+	declare one, i.e. the Frappe Framework logo on this bench."""
+	if THEME_APP in frappe.get_installed_apps():
+		logos = frappe.get_hooks("app_logo_url", app_name=THEME_APP)
+		if logos:
+			return logos[-1]
+	from frappe.core.doctype.navbar_settings.navbar_settings import get_app_logo
+
+	return get_app_logo()
+
+
+def brand_favicon():
+	return frappe.get_website_settings("favicon") or THEME_FAVICON
+
+
 def update_website_context(context):
-	"""/me shows "Desktop" (Desk) to system users and "Portal" to portal users;
-	Frappe's own test only knows Website Users. Runs after the page's get_context."""
+	"""Runs after the page's get_context.
+
+	* /login (the ERP sign-in page) shows the company logo; portal.css gives it
+	  the simple centred card.
+	* /me shows "Desktop" (Desk) to system users and "Portal" to portal users;
+	  Frappe's own test only knows Website Users."""
+	out = {}
+	if context.get("path") == "login":
+		out["logo"] = brand_logo()
 	if bidding.is_portal_user():
-		return {"is_portal_user": True}
+		out["is_portal_user"] = True
+	return out or None
 
 
 def _prefix_allowed(method):
@@ -343,17 +384,6 @@ def validate_sq_supplier(doc, method=None):
 
 
 # Item fields that carry the buyer's price list or a pricing rule into a quotation.
-PRICE_LIST_ITEM_FIELDS = (
-	"price_list_rate",
-	"base_price_list_rate",
-	"discount_percentage",
-	"discount_amount",
-	"margin_rate_or_amount",
-	"rate_with_margin",
-	"base_rate_with_margin",
-)
-
-
 def item_tax(item_code, company, tax_category=None, date=None):
 	"""The Item Tax Template ERPNext applies to this item for the company (the
 	Item's own Taxes table first, then its Item Groups, by ERPNext's rules), as
@@ -415,19 +445,15 @@ def sq_supplier_taxes(doc, method=None):
 
 def sq_supplier_pricing(doc, method=None):
 	"""before_validate: a supplier user's quotation holds only the supplier's own
-	rates. No buyer price list (ERPNext would fetch its rates into Price List Rate,
-	which the supplier would then see) and no pricing rules (a rule's discount
-	would rewrite the rate the supplier entered)."""
+	prices: the quoted rate (Price List Rate, "Supplier Quoted Rate"), margin and
+	discount the supplier entered (see pricing.py). No buyer price list, so no
+	Item Price is ever fetched into it, and no pricing rules (a rule's discount
+	or margin would rewrite what the supplier entered)."""
 	if not bidding.is_supplier_user(frappe.session.user):
 		return
 	doc.buying_price_list = None
 	doc.ignore_pricing_rule = 1
 	for row in doc.get("items") or []:
-		for field in PRICE_LIST_ITEM_FIELDS:
-			if row.meta.has_field(field):
-				row.set(field, 0)
-		if row.meta.has_field("margin_type"):
-			row.margin_type = None
 		if row.meta.has_field("pricing_rules"):
 			row.pricing_rules = None
 

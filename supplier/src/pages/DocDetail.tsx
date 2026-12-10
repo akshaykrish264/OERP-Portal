@@ -94,6 +94,7 @@ export function QuotationPage() {
 			<ItemsTable
 				items={data.items}
 				totals={data.totals}
+				pricing
 				extra={
 					data.items.some((item) => item.lead_time_days)
 						? [{ label: 'Lead time', numeric: true, render: (item) => (item.lead_time_days ? `${item.lead_time_days} days` : '-') }]

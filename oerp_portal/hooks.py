@@ -40,6 +40,7 @@ website_redirects = [
 #                     bid window, sealed Supplier Quotations
 #   portal_access.py  portal-only users, supplier quotation rules
 #   portal_api.py     JSON API for the React portal (/supplier)
+#   pricing.py        quoted rate + margin - discount on Supplier Quotation lines
 
 doc_events = {
 	"Supplier Quotation": {
@@ -48,6 +49,8 @@ doc_events = {
 			"oerp_portal.portal_access.sq_supplier_pricing",
 			# supplier users: taxes only from the items' Item Tax Templates
 			"oerp_portal.portal_access.sq_supplier_taxes",
+			# everyone: Rate = Supplier Quoted Rate + margin - discount
+			"oerp_portal.pricing.sq_apply_margin",
 		],
 		"validate": [
 			# supplier users quote only as their own, invited supplier, RFQ qty
@@ -56,6 +59,8 @@ doc_events = {
 			"oerp_portal.bidding.lock_one_quotation_per_rfq",
 			# quotations only inside the RFQ's bid window
 			"oerp_portal.bidding.validate_sq_bid_window",
+			# after ERPNext's totals: no negative Discount Amount on margin lines
+			"oerp_portal.pricing.sq_fix_discount_amount",
 		],
 	},
 	# bid schedule: required to submit, read only after submit
@@ -98,7 +103,11 @@ before_job = ["oerp_portal.bidding.apply_patches"]
 update_website_context = ["oerp_portal.portal_access.update_website_context"]
 
 # Bid schedule banner on the RFQ form.
-doctype_js = {"Request for Quotation": "public/js/rfq_bidding.js"}
+doctype_js = {
+	"Request for Quotation": "public/js/rfq_bidding.js",
+	# Desk: same quoted rate + margin - discount rule as pricing.py
+	"Supplier Quotation": "public/js/supplier_quotation.js",
+}
 
 # Custom fields this app adds, exported with
 #   bench --site <site> export-fixtures --app oerp_portal
@@ -121,6 +130,25 @@ fixtures = [
 					# User: portal-only users (portal_access.py)
 					"User-custom_portal_user",
 					"User-custom_portal_supplier",
+				],
+			]
+		],
+	},
+	{
+		"dt": "Property Setter",
+		"filters": [
+			[
+				"name",
+				"in",
+				[
+					# Supplier Quotation Item: Price List Rate holds the supplier's
+					# quoted rate, shown in the items grid (pricing.py)
+					"Supplier Quotation Item-price_list_rate-label",
+					"Supplier Quotation Item-price_list_rate-in_list_view",
+					"Supplier Quotation Item-price_list_rate-columns",
+					"Supplier Quotation Item-base_price_list_rate-label",
+					"Supplier Quotation Item-discount_percentage-label",
+					"Supplier Quotation Item-rate-description",
 				],
 			]
 		],

@@ -31,7 +31,7 @@ from frappe import _
 from frappe.utils import cint, escape_html, flt, getdate, now_datetime, nowdate, strip_html_tags
 from frappe.utils.html_utils import sanitize_html
 
-from oerp_portal import bidding, portal_access
+from oerp_portal import bidding, portal_access, pricing
 
 RFQ = bidding.RFQ
 SQ = "Supplier Quotation"
@@ -191,15 +191,16 @@ def _notes_html(notes):
 
 
 def _draft_payload(quotation, rfq):
-	"""Rates, notes and validity of the supplier's draft, to edit it."""
+	"""Quoted rates, discounts, margins, notes and validity of the supplier's
+	draft, to edit it."""
 	if not quotation or quotation["docstatus"] != 0:
 		return None
 	doc = frappe.get_doc(SQ, quotation["name"])
 	return {
 		"name": doc.name,
 		"supplier": doc.supplier,
-		"rates": {
-			row.request_for_quotation_item: flt(row.rate)
+		"lines": {
+			row.request_for_quotation_item: pricing.line_input(row)
 			for row in doc.items
 			if row.request_for_quotation == rfq and row.request_for_quotation_item
 		},
@@ -293,6 +294,11 @@ def _items_payload(doc, extra=()):
 			"uom": row.uom,
 			"rate": flt(row.get("rate")),
 			"amount": flt(row.get("amount")),
+			"price_list_rate": flt(row.get("price_list_rate")),
+			"discount_percentage": flt(row.get("discount_percentage")),
+			"discount_amount": flt(row.get("discount_amount")),
+			"margin_type": row.get("margin_type") or None,
+			"margin_rate_or_amount": flt(row.get("margin_rate_or_amount")),
 			"image": row.get("image"),
 			"tax": _template_tax(row.get("item_tax_template"), doc.company),
 		}
@@ -535,10 +541,13 @@ def get_rfq(name):
 def save_quotation(rfq, items, notes=None, valid_till=None, supplier=None):
 	"""Create the supplier's quotation for an open RFQ, or change it, as a draft.
 
-	items: [{rfq_item, rate}]. Item, quantity, UOM and the rest come from the RFQ
-	line on the server; the request only supplies a rate, and a line with no rate
-	is not quoted. A draft can be changed until Bid End; once the buyer has
-	submitted it, it is final."""
+	items: [{rfq_item, rate, discount_type, discount, margin_type, margin}]:
+	rate is the supplier's quoted rate (stored in Price List Rate, "Supplier
+	Quoted Rate"), discount is "percent" or "amount", margin_type is
+	"Percentage", "Amount" or empty; Rate (net) = quoted + margin - discount, see
+	pricing.py. Item, quantity, UOM and the rest come from the RFQ line on the
+	server, and a line with no quoted rate is not quoted. A draft can be changed
+	until Bid End; once the buyer has submitted it, it is final."""
 	from erpnext.buying.doctype.request_for_quotation.request_for_quotation import create_rfq_items
 
 	suppliers = _my_suppliers()
@@ -563,23 +572,43 @@ def save_quotation(rfq, items, notes=None, valid_till=None, supplier=None):
 	entries = frappe.parse_json(items) or []
 	if not isinstance(entries, list):
 		frappe.throw(_("Invalid items."))
-	rates = {}
+	precision = frappe.get_precision("Supplier Quotation Item", "rate", currency=_currency_of(supplier, rfq_doc.company))
+	prices = {}
+	seen = set()
 	for entry in entries:
 		entry = frappe._dict(entry or {})
 		row = rfq_rows.get(entry.get("rfq_item"))
-		if not row or row.name in rates:
+		if not row or row.name in seen:
 			frappe.throw(_("This quotation does not match the request. Reload the page and try again."))
-		rate = flt(entry.get("rate"))
-		if rate < 0:
-			frappe.throw(_("Row {0} ({1}): the rate cannot be negative.").format(row.idx, row.item_name or row.item_code))
-		rates[row.name] = rate
-	priced = [row for row in rfq_doc.items if rates.get(row.name, 0) > 0]
+		seen.add(row.name)
+		label = _("Row {0} ({1})").format(row.idx, row.item_name or row.item_code)
+		if flt(entry.get("rate")) < 0:
+			frappe.throw(_("{0}: the quoted rate cannot be negative.").format(label), title=_("Check Your Rates"))
+		if flt(entry.get("rate")) == 0:
+			continue  # not quoted
+		prices[row.name] = pricing.quoted_line(
+			entry.get("rate"),
+			entry.get("discount_type"),
+			entry.get("discount"),
+			entry.get("margin_type"),
+			entry.get("margin"),
+			precision=precision,
+			label=label,
+		)
+	priced = [row for row in rfq_doc.items if row.name in prices]
 	if not priced:
 		frappe.throw(_("Enter your rate for at least one item."), title=_("Nothing to Quote"))
 
 	def line_values(row):
 		qty = flt(row.qty)
-		return {"qty": qty, "stock_qty": qty * flt(row.conversion_factor or 1), "rate": rates[row.name]}
+		return {"qty": qty, "stock_qty": qty * flt(row.conversion_factor or 1), **prices[row.name]}
+
+	def append_line(sq, line):
+		# ERPNext's create_rfq_items copies only item, qty, rate and the like: the
+		# quoted rate, margin and discount are set here, before set_missing_values,
+		# or ERPNext would fill Price List Rate from the buyer's Item Price.
+		create_rfq_items(sq, sq.supplier, frappe._dict({**line.as_dict(), **line_values(line)}))
+		sq.items[-1].update(line_values(line))
 
 	if existing:
 		sq = frappe.get_doc(SQ, existing["name"], for_update=True)
@@ -598,7 +627,7 @@ def save_quotation(rfq, items, notes=None, valid_till=None, supplier=None):
 				missing.append(line)
 		sq.set("items", kept)
 		for line in missing:
-			create_rfq_items(sq, sq.supplier, frappe._dict({**line.as_dict(), **line_values(line)}))
+			append_line(sq, line)
 		order = {row.name: row.idx for row in rfq_doc.items}
 		sq.items.sort(key=lambda row: (row.request_for_quotation != rfq_doc.name, order.get(row.request_for_quotation_item, 0)))
 		for idx, row in enumerate(sq.items, 1):
@@ -614,7 +643,7 @@ def save_quotation(rfq, items, notes=None, valid_till=None, supplier=None):
 			}
 		)
 		for line in priced:
-			create_rfq_items(sq, supplier, frappe._dict({**line.as_dict(), **line_values(line)}))
+			append_line(sq, line)
 
 	sq.valid_till = valid_till or None
 	sq.terms = _notes_html(notes)
